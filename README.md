@@ -1,7 +1,8 @@
 # Remask to Repair (RtR)
 
 Official implementation of the paper **Remask to Repair: Efficient Test-Gated Edit-First Code Repair for Diffusion
-and Autoregressive Models** by Tal Oved and Lior Wolf (Tel Aviv University).
+and Autoregressive Models** by Tal Oved and Lior Wolf (Tel Aviv University). Paper:
+[arXiv:2612.26721](https://arxiv.org/abs/2612.26721).
 
 RtR repairs a failing function by editing its most suspicious lines first and rewriting the whole function only when
 no edit passes the visible tests. It works on top of any code model that can edit a span and rewrite a function:
@@ -126,13 +127,22 @@ parallel decoding.
 
 ## Citation
 
+If you use this code, please cite the paper:
+
 ```bibtex
-@misc{oved2026remask,
-  title  = {Remask to Repair: Efficient Test-Gated Edit-First Code Repair for Diffusion and Autoregressive Models},
-  author = {Oved, Tal and Wolf, Lior},
-  year   = {2026}
+@article{oved2026remask,
+  title         = {Remask to Repair: Efficient Test-Gated Edit-First Code Repair for Diffusion and Autoregressive Models},
+  author        = {Oved, Tal and Wolf, Lior},
+  journal       = {arXiv preprint arXiv:2612.26721},
+  year          = {2026},
+  eprint        = {2612.26721},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2612.26721}
 }
 ```
+
+GitHub's "Cite this repository" button (from `CITATION.cff`) gives the same reference in other formats.
 
 ## License
 

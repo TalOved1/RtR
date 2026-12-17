@@ -9,13 +9,21 @@ authors:
     given-names: Lior
     affiliation: Tel Aviv University
 repository-code: "https://github.com/TalOved1/RtR"
+url: "https://arxiv.org/abs/2612.26721"
 license: MIT
+date-released: "2026-12-16"
 preferred-citation:
-  type: generic
+  type: article
   title: "Remask to Repair: Efficient Test-Gated Edit-First Code Repair for Diffusion and Autoregressive Models"
   authors:
     - family-names: Oved
       given-names: Tal
     - family-names: Wolf
       given-names: Lior
+  journal: "arXiv preprint arXiv:2612.26721"
   year: 2026
+  url: "https://arxiv.org/abs/2612.26721"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.26721"
+      description: "arXiv identifier"
