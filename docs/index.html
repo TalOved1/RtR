@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Remask to Repair</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Project page of the paper Remask to Repair (RtR), a test-gated, edit-first code repair method for diffusion and autoregressive language models. Visitors replay real repairs of HumanEvalFix bugs, compare RtR with rewriting forward pass by forward pass, and explore interactive results charts. It looks like an academic project page with a code editor demo.">
+<meta name="description" content="RtR repairs code by editing the most suspicious lines first, in parallel, and rewriting only when no edit passes the tests. Works on top of diffusion and autoregressive code models.">
+<meta property="og:title" content="Remask to Repair (RtR)">
+<meta property="og:description" content="Test-gated, edit-first code repair for diffusion and autoregressive language models. Fix the line, not the function.">
+<meta property="og:image" content="https://taloved1.github.io/RtR/static/teaser.png">
+<meta property="og:url" content="https://taloved1.github.io/RtR/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Layout: a code-review page. A wide editor "player" is the hero; text sections sit in a 68ch column, charts break out to the full 1120px frame. */
+:root {
+  --paper: #f4f6fa; --panel: #ffffff; --ink: #121a2a; --muted: #586377; --line: #dce2eb; --line-strong: #c4ccd8;
+  --accent: #1463c8; --accent-soft: #e2edfb;
+  --heat: #df9124; --heat-soft: #fbecd4;
+  --pass: #138a62; --pass-soft: #dcf2e8; --fail: #cc4426; --fail-soft: #fbe3dc;
+  --mask: #97a1b1; --mask-soft: #e6e9ef; --violet: #7656c0; --ref: #8691a3;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px; --frame: 1120px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0b111b; --panel: #121a27; --ink: #e6ecf4; --muted: #98a4b8; --line: #233045; --line-strong: #31405a;
+  --accent: #62a5ff; --accent-soft: #15263f; --heat: #f0b04a; --heat-soft: #3a2a11;
+  --pass: #3cc58e; --pass-soft: #0f2e20; --fail: #ff7d5e; --fail-soft: #3a1a12;
+  --mask: #5f6b7f; --mask-soft: #1c2535; --violet: #a68cf2; --ref: #7a869c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0b111b; --panel: #121a27; --ink: #e6ecf4; --muted: #98a4b8; --line: #233045; --line-strong: #31405a;
+  --accent: #62a5ff; --accent-soft: #15263f; --heat: #f0b04a; --heat-soft: #3a2a11;
+  --pass: #3cc58e; --pass-soft: #0f2e20; --fail: #ff7d5e; --fail-soft: #3a1a12;
+  --mask: #5f6b7f; --mask-soft: #1c2535; --violet: #a68cf2; --ref: #7a869c; color-scheme: dark }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.frame { max-width: var(--frame); margin: 0 auto; }
+.col { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 700; }
+p { margin: 0; }
+.eyebrow { font: 500 0.78rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+.code, .card pre, .bib pre, .formula, .chip, .test, .counter { font-variant-ligatures: none; }
+section.block { padding-block: clamp(48px, 8vw, 88px); display: grid; gap: 28px; border-top: 1px solid var(--line); }
+
+/* hero */
+.hero { padding-block: clamp(36px, 6vw, 64px) 24px; display: grid; gap: 18px; }
+.hero h1 { font-size: clamp(2.6rem, 7vw, 5rem); font-weight: 800; line-height: 0.98; }
+.hero h1 .r { color: var(--accent); }
+.subtitle { font: 500 clamp(1.05rem, 2.2vw, 1.35rem)/1.35 var(--display); color: var(--ink); max-width: 40ch; }
+.authors { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 0.98rem; }
+.authors strong { color: var(--ink); font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; text-decoration: none;
+  font: 600 0.92rem/1 var(--body); color: var(--panel); background: var(--ink); border: 1px solid var(--ink); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.btn:hover { filter: brightness(1.12); }
+.btn svg { width: 16px; height: 16px; fill: currentColor; }
+.lede { font-size: 1.12rem; color: var(--ink); max-width: 62ch; }
+.lede b { color: var(--accent); font-weight: 600; }
+
+/* player */
+.player { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ph { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.bugs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.chip { font: 500 0.8rem/1 var(--mono); padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
+.chip small { color: var(--muted); font-family: var(--body); margin-left: 6px; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.chip[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
+.ctl { display: flex; gap: 6px; align-items: center; }
+.ctl button, .ctl select { font: 600 0.82rem/1 var(--body); padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); cursor: pointer; }
+.ctl button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lanes { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.lane { min-width: 0; display: grid; grid-template-rows: auto 1fr auto; }
+.lane + .lane { border-left: 1px solid var(--line); }
+.lh { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px dashed var(--line); }
+.lh h3 { font-size: 0.98rem; }
+.lh h3 span { font: 500 0.75rem var(--body); color: var(--muted); margin-left: 6px; }
+.lane.rtr .lh h3 { color: var(--accent); }
+.counter { font: 700 0.95rem/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.counter small { font: 500 0.7rem var(--body); color: var(--muted); margin-left: 4px; }
+.code { margin: 0; padding: 12px 0; font: 400 0.8rem/1.75 var(--mono); overflow: auto; min-height: 280px; max-height: 380px; }
+.ln { display: grid; grid-template-columns: 44px 2.2em minmax(0, 1fr); align-items: stretch; padding-right: 14px; }
+.ln .heat { position: relative; margin: 3px 8px 3px 10px; border-radius: 3px; background: var(--mask-soft); overflow: hidden; }
+.ln .heat i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--heat); border-radius: 3px; transition: width .5s ease; }
+.ln .no { color: var(--muted); opacity: .6; text-align: right; padding-right: .8em; user-select: none; }
+.ln .tx { white-space: pre; }
+.ln.dim .tx { color: var(--muted); }
+.ln.suspect { background: var(--heat-soft); }
+.ln.editing { background: var(--accent-soft); }
+.ln.passed { background: var(--pass-soft); }
+.ln.failed { background: var(--fail-soft); }
+.slot { display: inline-block; min-width: .7em; border-radius: 3px; margin-right: 1px; white-space: pre; transition: background .2s; }
+.slot.m { background: var(--mask); color: transparent; }
+.slot.m.spare { background: transparent; outline: 1px dashed var(--mask); outline-offset: -1px; }
+.slot.new { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.slot.e { color: var(--mask); }
+.rw { white-space: pre-wrap; word-break: break-word; padding: 0 14px; font-size: 0.74rem; line-height: 1.6; }
+.tk.m { background: var(--mask-soft); color: transparent; border-radius: 2px; }
+.tk.new { color: var(--accent); }
+.lf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px dashed var(--line); min-height: 50px; font-size: 0.85rem; }
+.phase { color: var(--muted); }
+.pill { font: 600 0.75rem/1 var(--body); padding: 5px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.pass { background: var(--pass-soft); color: var(--pass); }
+.pill.fail { background: var(--fail-soft); color: var(--fail); }
+.pill.info { background: var(--accent-soft); color: var(--accent); }
+.steps { list-style: none; margin: 0; padding: 12px 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--line); }
+.steps li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 10px; border-radius: 8px; color: var(--muted); font-size: 0.84rem; line-height: 1.4; transition: background .3s, color .3s; }
+.steps li b { grid-row: span 2; font: 800 1.2rem/1 var(--display); color: var(--line-strong); padding-top: 2px; }
+.steps li strong { color: var(--ink); font-weight: 600; }
+.steps li.on { background: var(--accent-soft); color: var(--ink); }
+.steps li.on b { color: var(--accent); }
+.test { font-family: var(--mono); font-size: .78rem; color: var(--muted); overflow-x: auto; max-width: 100%; white-space: nowrap; }
+
+/* stats */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.stat { padding: 16px 0 0; border-top: 2px solid var(--ink); display: grid; gap: 4px; }
+.stat .big { font: 800 clamp(1.8rem, 4vw, 2.4rem)/1 var(--display); font-variant-numeric: tabular-nums; }
+.stat .big em { font-style: normal; color: var(--muted); font-size: .55em; font-weight: 700; }
+.stat p { color: var(--muted); font-size: 0.9rem; }
+
+/* charts */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { font: 600 0.85rem/1 var(--body); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.tabs button small { font-weight: 500; opacity: .7; margin-left: 4px; }
+.chartwrap { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; overflow-x: auto; }
+.chartwrap svg { display: block; width: 100%; min-width: 520px; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: var(--muted); padding: 4px 2px 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 22px; height: 0; border-top: 3px solid; display: inline-block; }
+.legend i.dash { border-top-style: dashed; } .legend i.dot { border-top-style: dotted; }
+.axis text, .lab { fill: var(--muted); font: 500 12px var(--body); }
+.axis line, .grid line { stroke: var(--line); }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); font: 500 0.78rem/1.35 var(--body); padding: 6px 9px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); }
+.note { color: var(--muted); font-size: 0.86rem; max-width: 90ch; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.rows { display: grid; gap: 14px; }
+.row { display: grid; grid-template-columns: 8.2em minmax(0, 1fr); gap: 10px; align-items: start; }
+.row .name { font-weight: 600; font-size: 0.88rem; line-height: 18px; }
+.bars { display: grid; gap: 4px; min-width: 0; }
+.brow { display: grid; grid-template-columns: minmax(0, 1fr) 8.4em; gap: 8px; align-items: center; }
+.brow .val { font: 500 0.74rem/1 var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { position: relative; height: 16px; border-radius: 4px; background: var(--mask-soft); }
+.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+.k { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.formula { font: 500 0.92rem/1.5 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; }
+.formula b { color: var(--accent); }
+
+/* self-play */
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card .eyebrow { color: var(--accent); }
+.card pre { margin: 0; font: 400 0.74rem/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; }
+.card p { font-size: 0.86rem; color: var(--muted); }
+.hl { background: var(--heat-soft); border-radius: 3px; }
+.bad { background: var(--fail-soft); color: var(--fail); border-radius: 3px; }
+.mk { background: var(--mask); color: transparent; border-radius: 2px; }
+.sp { outline: 1px dashed var(--mask); outline-offset: -1px; color: transparent; border-radius: 2px; }
+.ok { color: var(--pass); font-weight: 700; }
+
+/* bibtex + footer */
+.bib { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.bib pre { margin: 0; padding: 18px; font: 400 0.82rem/1.6 var(--mono); overflow-x: auto; }
+.bib button { position: absolute; top: 10px; right: 10px; font: 600 0.8rem/1 var(--body); padding: 7px 12px; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); cursor: pointer; }
+footer { border-top: 1px solid var(--line); padding-block: 28px 48px; color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+@media (max-width: 860px) {
+  .lanes { grid-template-columns: minmax(0, 1fr); }
+  .lane + .lane { border-left: 0; border-top: 1px solid var(--line); }
+  .two, .flow { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="frame">
+
+<header class="hero">
+  <p class="eyebrow">arXiv 2612.26721 · Code repair · Diffusion and autoregressive LMs</p>
+  <h1><span class="r">Re</span>mask <span class="r">t</span>o <span class="r">R</span>epair</h1>
+  <p class="subtitle">Efficient test-gated, edit-first code repair for diffusion and autoregressive models</p>
+  <p class="authors"><span><strong>Tal Oved</strong></span><span><strong>Lior Wolf</strong></span><span>Tel Aviv University</span></p>
+  <nav class="links" aria-label="Paper links">
+    <a class="btn" href="https://arxiv.org/abs/2612.26721"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 3.5V8h4.5"/></svg>Paper</a>
+    <a class="btn ghost" href="https://arxiv.org/pdf/2612.26721"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="2" fill="none"/></svg>PDF</a>
+    <a class="btn ghost" href="https://github.com/TalOved1/RtR"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>Code</a>
+    <a class="btn ghost" href="#cite">BibTeX</a>
+  </nav>
+  <p class="lede">Fix the line, not the function. <b>RtR</b> edits the most suspicious lines first, refills them in parallel, and rewrites the whole function only when no edit passes the visible tests. Press play to watch a real repair.</p>
+</header>
+
+<div class="player" id="player">
+  <div class="ph">
+    <div class="bugs" id="bugs" role="group" aria-label="Choose a bug"></div>
+    <div class="ctl">
+      <button id="play" class="primary" type="button">Play</button>
+      <button id="replay" type="button">Replay</button>
+      <label class="visually-hidden" for="speed" hidden>Speed</label>
+      <select id="speed" aria-label="Playback speed"><option value="0.6">0.5×</option><option value="1" selected>1×</option><option value="1.8">2×</option></select>
+    </div>
+  </div>
+  <div class="lanes">
+    <section class="lane rtr" aria-label="RtR">
+      <div class="lh"><h3>RtR <span>edit first, then rewrite</span></h3><div class="counter" id="c-rtr">0<small>forward passes</small></div></div>
+      <div id="ed" class="code" aria-live="off"></div>
+      <div class="lf" id="f-rtr"><span class="phase">Ready</span></div>
+    </section>
+    <section class="lane base" aria-label="Rewrite with tests">
+      <div class="lh"><h3>Rewrite with tests <span>same model, up to 5 rewrites</span></h3><div class="counter" id="c-base">0<small>forward passes</small></div></div>
+      <div class="code"><div class="rw" id="rw"></div></div>
+      <div class="lf" id="f-base"><span class="phase">Ready</span></div>
+    </section>
+  </div>
+  <ol class="steps" id="steps">
+    <li data-s="loc"><b>1</b><strong>Localize</strong><span>Each line is masked in turn and scored by how well the model rebuilds it. One batched pass.</span></li>
+    <li data-s="fill"><b>2</b><strong>Remask and refill</strong><span>The suspect line gets its masks plus spare slots, filled in parallel. Unused slots become ∅.</span></li>
+    <li data-s="test"><b>3</b><strong>Test</strong><span>The visible tests gate each edit. On a fail, the next suspect line; after five, a rewrite.</span></li>
+  </ol>
+</div>
+<p class="note" style="padding-top:10px">Real recordings of LLaDA-8B (dUltra-coding) with its self-play filler on HumanEvalFix. One tick is one forward pass of the model. The hidden tests, which RtR never sees, grade the final answer.</p>
+
+<section class="block" aria-labelledby="h-results" style="margin-top:56px">
+  <div class="stats">
+    <div class="stat"><div class="big">69.7%<em> vs 58.5%</em></div><p>HumanEvalFix bugs repaired by RtR with a LLaDA code model, against test-gated rewriting by the same model.</p></div>
+    <div class="stat"><div class="big">9.9<em> vs 22.2</em></div><p>Sequential forward passes per bug for the same comparison, localization and fallback rewrite included.</p></div>
+    <div class="stat"><div class="big">5.7 s<em> vs 14.9 s</em></div><p>On top of Qwen2.5-Coder-7B: 93.9% against 93.3% for its own rewriting, in about a third of the time.</p></div>
+  </div>
+  <div class="col" style="display:grid;gap:12px">
+    <p class="eyebrow">Results</p>
+    <h2 id="h-results">More bugs fixed, fewer forward passes</h2>
+    <p>Each curve spends a budget of one to five attempts. RtR's curve runs right to left: more edit attempts leave fewer bugs to the rewrite, so its repair rate rises while its cost falls. It holds for three diffusion backbones and on top of two autoregressive coders.</p>
+  </div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Model"></div>
+  <div>
+    <div class="legend" id="legend"></div>
+    <div class="chartwrap" id="chartwrap"><svg id="chart" viewBox="0 0 760 420" role="img" aria-label="Repair rate against forward passes"></svg><div class="tip" id="tip" hidden></div></div>
+  </div>
+  <p class="note" id="chartnote">HumanEvalFix, 164 bugs, graded by the hidden tests. Hover a point for its numbers.</p>
+
+  <div class="two">
+    <div style="display:grid;gap:12px">
+      <h3>Wall-clock seconds per bug</h3>
+      <p class="note">One A100 GPU, batch size one, visible test runs included. Each row is one model against its own test-gated rewriting.</p>
+      <div class="legend"><span><i style="border-color:var(--fail)"></i>Rewrite with tests</span><span><i style="border-color:var(--accent)"></i>RtR</span><span><i class="dot" style="border-color:var(--accent)"></i>RtR, five rewrites</span></div>
+      <div class="rows" id="secs"></div>
+    </div>
+    <div style="display:grid;gap:12px">
+      <h3>Why edit first wins</h3>
+      <p class="note">Let V be the event that an edit passes the visible tests. RtR beats one rewrite exactly when accepted edits are right more often than a rewrite on those same bugs:</p>
+      <div class="formula">Acc(RtR) − P(W) = <b>P(V)</b> · [ P(E | V) − P(W | V) ]</div>
+      <div class="legend"><span><i style="border-color:var(--accent)"></i>Accepted edit is right, P(E | V)</span><span><i style="border-color:var(--fail)"></i>Rewrite is right on the same bugs, P(W | V)</span></div>
+      <div class="rows" id="prop"></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" aria-labelledby="h-self">
+  <div class="col" style="display:grid;gap:12px">
+    <p class="eyebrow">Self-improvement</p>
+    <h2 id="h-self">The model learns the fill from its own mistakes</h2>
+    <p>A diffusion model fills a fixed number of masks, and a fix rarely has the length of the line it replaces. RtR gives the span spare masks and teaches the model to fill the unused ones with its end token. The training data come from the model itself, and the unit tests are the only supervision.</p>
+  </div>
+  <div class="flow">
+    <div class="card"><p class="eyebrow">1 · Its own program</p>
+<pre>def filter_even_numbers(numbers):
+    even_numbers = []
+<span class="hl">    for number in numbers:</span>
+        if number % 2 == 0:
+            even_numbers.append(number)
+    return even_numbers</pre><p>An AceCode problem the model solved. Unit tests <span class="ok">pass</span>.</p></div>
+    <div class="card"><p class="eyebrow">2 · Re-sample one line</p>
+<pre>    <span class="bad">for i, number in numbers.items():</span></pre><p>The line is masked with spare slots and re-sampled at temperature one. The tests now fail, so this is a self-play bug.</p></div>
+    <div class="card"><p class="eyebrow">3 · Training target</p>
+<pre>    <span class="mk">for number in</span><span class="sp">·········</span>
+→   for number in numbers: ∅∅∅</pre><p>A span of the line's length plus up to 12 spare masks; the target is the model's own line followed by end tokens.</p></div>
+    <div class="card"><p class="eyebrow">4 · A length-free filler</p><p style="color:var(--ink);font-size:.95rem">On held-out self-play bugs the known-location fill rises from <b>59.7%</b> to <b>93.7%</b>, and on HumanEvalFix from <b>48.2%</b> to <b>63.4%</b>, at 2.7 forward passes. No human repairs, no stronger model.</p></div>
+  </div>
+</section>
+
+<section class="block" aria-labelledby="h-abs">
+  <div class="col" style="display:grid;gap:12px">
+    <p class="eyebrow">Abstract</p>
+    <h2 id="h-abs">Abstract</h2>
+    <p>Code repair can edit suspicious lines or rewrite the whole function. We introduce Remask to Repair (RtR), a test-gated cascade over repair operators: it edits the most suspicious lines first and rewrites only when no edit passes the visible tests. An exact decomposition shows when this beats rewriting: when accepted edits are more often right than the rewrite on the same bugs. The policy is native to masked diffusion language models (DLMs), where locating, editing and writing code are one masked-prediction operation. We locate suspicious lines by the DLM's own masked reconstruction and fill them with a length-free filler learned from bugs in its own correct programs, a self-improvement step that needs no human repairs. On HumanEvalFix (hidden tests), RtR repairs 69.7% of bugs at 9.9 sequential forwards with a LLaDA code model (mean of three filler seeds), against 58.5% at 22.2 for test-gated rewriting, and is the best DLM repair method on average over four benchmarks and three backbones. RtR runs on top of any model that can edit and rewrite: with Qwen2.5-Coder-7B fill-in-the-middle edits and up to five Qwen2.5-Coder-7B-Instruct rewrites, it repairs 93.9% of HumanEvalFix in 5.7 seconds per bug, against 93.3% in 14.9 seconds for rewriting alone.</p>
+  </div>
+</section>
+
+<section class="block" id="cite" aria-labelledby="h-cite">
+  <div class="col" style="display:grid;gap:12px">
+    <p class="eyebrow">Citation</p>
+    <h2 id="h-cite">BibTeX</h2>
+  </div>
+  <div class="bib"><button id="copy" type="button">Copy</button><pre id="bibtex">@article{oved2026remask,
+  title         = {Remask to Repair: Efficient Test-Gated Edit-First Code Repair for Diffusion and Autoregressive Models},
+  author        = {Oved, Tal and Wolf, Lior},
+  journal       = {arXiv preprint arXiv:2612.26721},
+  year          = {2026},
+  eprint        = {2612.26721},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2612.26721}
+}</pre></div>
+</section>
+
+<footer>
+  <span>Remask to Repair · Tal Oved and Lior Wolf · Tel Aviv University</span>
+  <span><a href="https://arxiv.org/abs/2612.26721">arXiv</a> · <a href="https://github.com/TalOved1/RtR">Code</a> · Page layout in the spirit of <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a></span>
+</footer>
+</div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------------- repair player ---------------- */
+let BUGS = [], cur = 0, timers = [], playing = false, speed = 1;
+const UNIT = 320;  // ms per forward pass at 1x
+
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+function setStep(s) { document.querySelectorAll('#steps li').forEach(li => li.classList.toggle('on', li.dataset.s === s)); }
+function counter(id, n) { $(id).firstChild.nodeValue = String(n); }
+function footer(id, parts) { const f = $(id); f.replaceChildren(...parts); }
+function pill(cls, text) { return el('span', 'pill ' + cls, text); }
+function phase(text) { return el('span', 'phase', text); }
+
+function header(bug) {
+  const first = bug.prompt.split('\n').find(l => l.trim().startsWith('def ')) || bug.prompt.split('\n')[0];
+  const doc = (bug.prompt.match(/"""\s*([\s\S]*?)(?:\.|\n\s*\n|""")/) || [, ''])[1].replace(/\s+/g, ' ').trim();
+  return [first, doc ? `    """${doc.length > 64 ? doc.slice(0, 61) + '...' : doc}"""` : null].filter(Boolean);
+}
+
+function renderEditor(bug) {
+  const ed = $('#ed'); ed.replaceChildren();
+  header(bug).forEach(t => { const r = el('div', 'ln dim'); r.append(el('span'), el('span', 'no', ''), el('span', 'tx', t)); ed.append(r); });
+  bug.lines.forEach((t, i) => {
+    const r = el('div', 'ln'); r.dataset.i = i;
+    const h = el('span', 'heat'); h.append(el('i'));
+    r.append(h, el('span', 'no', String(i + 1)), el('span', 'tx', t.replace(/\n$/, '')));
+    ed.append(r);
+  });
+}
+const row = (i) => $(`#ed .ln[data-i="${i}"]`);
+
+function renderAnswer(target, tokens, upto) {  // tokens committed at forward <= upto are shown, the rest masked
+  target.replaceChildren();
+  tokens.forEach(([t, c]) => { const s = el('span', 'tk ' + (c <= upto ? (c === upto ? 'new' : '') : 'm'), t); target.append(s); });
+}
+
+function buildRtr(bug) {  // the RtR lane as a list of [delay units, action]
+  const ev = []; let fw = 0;
+  const scores = bug.scores.map(s => s.score), mx = Math.max(...scores), mn = Math.min(...scores);
+  ev.push([0, () => { setStep('loc'); footer('#f-rtr', [phase('Localize: every line masked in turn, one batched forward pass')]);
+    document.querySelectorAll('#ed .ln[data-i]').forEach(r => r.classList.add('suspect')); }]);
+  ev.push([1, () => { fw = 1; counter('#c-rtr', fw); document.querySelectorAll('#ed .ln[data-i]').forEach(r => r.classList.remove('suspect'));
+    bug.scores.forEach(s => { const r = row(s.line); if (r) r.querySelector('.heat i').style.width = (mx === mn ? 50 : 12 + 88 * (mx - s.score) / (mx - mn)) + '%'; }); }]);
+  bug.edits.forEach((e, n) => {
+    const nreal = e.tokens.length - 12;
+    ev.push([1.4, () => { setStep('fill'); const r = row(e.line); r.classList.add('editing');
+      const tx = r.querySelector('.tx'); tx.replaceChildren(); e.tokens.forEach((t, j) => { const s = el('span', 'slot m' + (j >= nreal ? ' spare' : ''), (t || '∅').replace(/\n/g, '')); s.dataset.j = j; tx.append(s); });
+      footer('#f-rtr', [pill('info', `Edit ${n + 1} of ${Math.min(5, bug.lines.length)}`), phase(`line ${e.line + 1} remasked with ${e.tokens.length} slots (${nreal > 0 ? nreal : 0} for the line, 12 spare)`)]); }]);
+    for (let f = 1; f <= e.forwards; f++) {
+      ev.push([1, () => { fw++; counter('#c-rtr', fw); const r = row(e.line);
+        e.commit.forEach((c, j) => { if (c !== f) return; const s = r.querySelector(`.slot[data-j="${j}"]`);
+          if (!s) return; s.className = 'slot ' + (e.tokens[j] === null ? 'e' : 'new'); s.textContent = e.tokens[j] === null ? '∅' : e.tokens[j].replace(/\n/g, ''); });
+        r.querySelectorAll('.slot.new').forEach(s => { if (e.commit[+s.dataset.j] < f) s.className = 'slot'; }); }]);
+    }
+    ev.push([1, () => { setStep('test'); const r = row(e.line); r.classList.remove('editing');
+      r.querySelector('.tx').textContent = e.new_line.replace(/\n+$/, '').replace(/\n\s*/g, ' ⏎ ');
+      footer('#f-rtr', [phase('Running the visible tests'), el('span', 'test', bug.visible_test.split('\n').find(l => l.trim()) || '')]); }]);
+    ev.push([2, () => { const r = row(e.line); r.classList.add(e.visible ? 'passed' : 'failed');
+      footer('#f-rtr', [e.visible ? pill('pass', 'Visible tests pass') : pill('fail', 'Visible tests fail'), phase(e.visible ? 'Edit accepted' : 'Next suspect line')]); }]);
+    if (!e.visible) ev.push([1.6, () => { const r = row(e.line); r.classList.remove('failed'); r.querySelector('.tx').textContent = bug.lines[e.line].replace(/\n$/, ''); }]);
+  });
+  const last = bug.edits[bug.edits.length - 1];
+  if (!last || !last.visible) {  // fallback: the greedy rewrite of the same model
+    const w = bug.rewrites[0];
+    ev.push([1, () => { setStep('test'); footer('#f-rtr', [pill('info', 'Fallback'), phase('No edit passed: one rewrite of the whole function')]);
+      const ed = $('#ed'); ed.replaceChildren(); const d = el('div', 'rw'); d.id = 'rtr-rw'; ed.append(d); renderAnswer(d, w.toks, 0); }]);
+    for (let f = 1; f <= w.forwards; f++) ev.push([1, () => { fw++; counter('#c-rtr', fw); renderAnswer($('#rtr-rw'), w.toks, f); }]);
+    ev.push([2, () => footer('#f-rtr', [w.visible ? pill('pass', 'Visible tests pass') : pill('fail', 'Visible tests fail')])]);
+  }
+  const ok = bug.rtr_hidden;
+  ev.push([1.4, () => { setStep(null); footer('#f-rtr', [ok ? pill('pass', '✓ Repaired') : pill('fail', '✗ Not repaired'), phase(`hidden tests · ${fw} forward passes`)]); }]);
+  return ev;
+}
+
+function buildBase(bug) {
+  const ev = []; let fw = 0;
+  bug.rewrites.forEach((w, n) => {
+    ev.push([n ? 1.6 : 0, () => { renderAnswer($('#rw'), w.toks, 0); footer('#f-base', [pill('info', `Rewrite ${n + 1} of 5`), phase(n ? 'sampled at temperature 0.7' : 'greedy')]); }]);
+    for (let f = 1; f <= w.forwards; f++) ev.push([1, () => { fw++; counter('#c-base', fw); renderAnswer($('#rw'), w.toks, f); }]);
+    ev.push([2, () => footer('#f-base', [w.visible ? pill('pass', 'Visible tests pass') : pill('fail', 'Visible tests fail')])]);
+  });
+  const ok = bug.base_hidden;
+  ev.push([1.4, () => footer('#f-base', [ok ? pill('pass', '✓ Repaired') : pill('fail', '✗ Not repaired'), phase(`hidden tests · ${fw} forward passes`)])]);
+  return ev;
+}
+
+function run(ev) { let t = 0; ev.forEach(([d, fn]) => { t += d * UNIT / speed; timers.push(setTimeout(fn, t)); }); return t; }
+function finish(ev) { ev.forEach(([, fn]) => fn()); }
+
+function reset() {
+  clearTimers(); playing = false; $('#play').textContent = 'Play';
+  const bug = BUGS[cur]; renderEditor(bug); $('#rw').replaceChildren(); counter('#c-rtr', 0); counter('#c-base', 0); setStep(null);
+  footer('#f-rtr', [phase('Ready')]); footer('#f-base', [phase('Ready')]);
+}
+function play() {
+  reset(); playing = true; $('#play').textContent = 'Pause';
+  const bug = BUGS[cur], a = buildRtr(bug), b = buildBase(bug);
+  if (reduce) { finish(a); finish(b); playing = false; $('#play').textContent = 'Play'; return; }
+  const end = Math.max(run(a), run(b));
+  timers.push(setTimeout(() => { playing = false; $('#play').textContent = 'Play'; }, end + 50));
+}
+
+function prep(raw) {  // compact traces into what the player draws
+  return raw.map(b => ({ ...b, rewrites: b.rewrites.map(w => ({ ...w, toks: w.tokens.map((t, j) => [t, w.commit[j]]) })) }));
+}
+
+function initPlayer(data) {
+  BUGS = prep(data);
+  const box = $('#bugs');
+  BUGS.forEach((b, i) => { const c = el('button', 'chip', b.entry_point); c.type = 'button'; c.append(el('small', null, b.tag)); c.setAttribute('aria-pressed', i === 0);
+    c.onclick = () => { cur = i; box.querySelectorAll('.chip').forEach((x, j) => x.setAttribute('aria-pressed', j === i)); play(); }; box.append(c); });
+  $('#play').onclick = () => { if (playing) { clearTimers(); playing = false; $('#play').textContent = 'Play'; } else play(); };
+  $('#replay').onclick = play;
+  $('#speed').onchange = (e) => { speed = +e.target.value; };
+  reset();
+  const io = new IntersectionObserver((es) => { if (es[0].isIntersecting && !playing && !reduce) { play(); io.disconnect(); } }, { threshold: 0.15 });
+  io.observe($('#player'));
+}
+
+/* ---------------- results chart ---------------- */
+let RES = null, model = 0;
+const SERIES = [
+  { key: 'rtr', label: 'RtR (ours), 1 to 5 edits then a rewrite', color: '--accent', w: 3.2, marker: 'o' },
+  { key: 'more', label: 'RtR (ours), 5 edits then up to 5 rewrites', color: '--accent', w: 2, dash: '2 4', marker: 'o', hollow: true },
+  { key: 'edits', label: 'RtR, edits only', color: '--pass', w: 2.4, marker: 's' },
+  { key: 'rewrite', label: 'Rewrite with tests', color: '--fail', w: 2.4, marker: 't' },
+  { key: 'cdlm', label: 'CDLM-style remasking with tests', color: '--violet', w: 2, marker: 'v' },
+];
+function drawChart() {
+  const m = RES.models[model], svg = $('#chart'), W = 760, H = 420, L = 56, R = 20, T = 16, B = 46;
+  const ser = SERIES.filter(s => m[s.key]).map(s => ({ ...s, pts: m[s.key] }));
+  const refs = m.type === 'diffusion' ? Object.entries(RES.fim_refs).map(([k, v], i) => ({ key: k, label: k, color: '--ref', w: 1.6, dash: i ? '5 4' : '8 4', pts: v, marker: i ? 'd' : 'p' })) : [];
+  const all = [...ser, ...refs].flatMap(s => s.pts);
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const x0 = Math.min(...xs) / 1.25, x1 = Math.max(...xs) * 1.25;
+  const y0 = Math.floor((Math.min(...ys) - 4) / 10) * 10, y1 = Math.min(100, Math.ceil((Math.max(...ys) + 3) / 10) * 10);
+  const X = v => L + (Math.log(v) - Math.log(x0)) / (Math.log(x1) - Math.log(x0)) * (W - L - R);
+  const Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  const ns = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  svg.replaceChildren();
+  const g = mk('g', { class: 'grid' }), ax = mk('g', { class: 'axis' }); svg.append(g, ax);
+  for (let v = y0; v <= y1; v += (y1 - y0 > 50 ? 20 : 10)) { g.append(mk('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v) })); const t = mk('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }); t.textContent = v + '%'; ax.append(t); }
+  [1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 500, 1000].filter(v => v >= x0 && v <= x1).forEach(v => {
+    g.append(mk('line', { x1: X(v), x2: X(v), y1: T, y2: H - B })); const t = mk('text', { x: X(v), y: H - B + 18, 'text-anchor': 'middle' }); t.textContent = v; ax.append(t); });
+  const xl = mk('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', class: 'lab' }); xl.textContent = 'sequential forward passes per bug (log scale)'; ax.append(xl);
+  const tip = $('#tip'), wrap = $('#chartwrap');
+  const shape = (s, x, y, fill) => {
+    const c = css(s.color), r = 5;
+    if (s.marker === 's') return mk('rect', { x: x - r, y: y - r, width: 2 * r, height: 2 * r, fill, stroke: c, 'stroke-width': 2 });
+    if (s.marker === 't') return mk('path', { d: `M${x} ${y - r - 1}L${x + r + 1} ${y + r}L${x - r - 1} ${y + r}Z`, fill, stroke: c, 'stroke-width': 2 });
+    if (s.marker === 'v') return mk('path', { d: `M${x} ${y + r + 1}L${x + r + 1} ${y - r}L${x - r - 1} ${y - r}Z`, fill, stroke: c, 'stroke-width': 2 });
+    if (s.marker === 'd') return mk('path', { d: `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`, fill, stroke: c, 'stroke-width': 2 });
+    return mk('circle', { cx: x, cy: y, r, fill, stroke: c, 'stroke-width': 2 });
+  };
+  [...refs, ...ser].forEach(s => {
+    const c = css(s.color);
+    svg.append(mk('polyline', { points: s.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' '), fill: 'none', stroke: c, 'stroke-width': s.w, 'stroke-dasharray': s.dash || 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    s.pts.forEach((p, i) => {
+      const fill = s.hollow || s.color === '--ref' ? css('--panel') : c;
+      const dot = shape(s, X(p[0]), Y(p[1]), fill); svg.append(dot);
+      const hit = mk('circle', { cx: X(p[0]), cy: Y(p[1]), r: 12, fill: 'transparent', tabindex: 0 });
+      const what = s.key === 'more' ? `5 edits, up to ${i + 1} rewrite${i ? 's' : ''}` : s.key === 'cdlm' ? `${i + 1} round${i ? 's' : ''}` : s.key === 'rtr' ? `${i + 1} edit${i ? 's' : ''}, then 1 rewrite` : `k = ${i + 1}`;
+      const show = () => { tip.hidden = false; tip.textContent = `${s.label.replace(/,.*$/, '')} · ${what}: ${p[1].toFixed(1)}% at ${p[0].toFixed(1)} passes`;
+        const bx = svg.getBoundingClientRect(), wb = wrap.getBoundingClientRect(); tip.style.left = (bx.left - wb.left + X(p[0]) * bx.width / W + wrap.scrollLeft) + 'px'; tip.style.top = (bx.top - wb.top + Y(p[1]) * bx.height / H) + 'px'; };
+      hit.addEventListener('pointerenter', show); hit.addEventListener('focus', show);
+      hit.addEventListener('pointerleave', () => tip.hidden = true); hit.addEventListener('blur', () => tip.hidden = true);
+      svg.append(hit);
+    });
+  });
+  const lg = $('#legend'); lg.replaceChildren();
+  [...ser, ...refs].forEach(s => { const sp = el('span'); const i = el('i', s.dash ? (s.key === 'more' ? 'dot' : 'dash') : ''); i.style.borderColor = `var(${s.color})`; sp.append(i, document.createTextNode(s.label)); lg.append(sp); });
+  $('#chartnote').textContent = m.type === 'diffusion'
+    ? `${m.name} on HumanEvalFix (164 bugs), hidden tests; ${m.short === 'LLaDA' ? 'first filler seed; ' : ''}grey dashed: autoregressive fill-in-the-middle references. Hover a point for its numbers.`
+    : `RtR on top of ${m.name}: its base model edits by fill-in-the-middle and its Instruct model rewrites. An autoregressive forward pass is cheaper than a diffusion one; the seconds chart below compares them directly.`;
+}
+function initResults(res) {
+  RES = res; const tabs = $('#tabs');
+  res.models.forEach((m, i) => { const b = el('button', null, m.short); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === 0);
+    b.append(el('small', null, m.type === 'diffusion' ? 'DLM' : 'AR'));
+    b.onclick = () => { model = i; tabs.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-selected', j === i)); drawChart(); }; tabs.append(b); });
+  drawChart();
+  const mx = Math.max(...res.seconds.map(s => s.rewrite[1]));
+  const secs = $('#secs');
+  res.seconds.forEach(s => {
+    const r = el('div', 'row'); r.append(el('span', 'name', s.short)); const bars = el('div', 'bars');
+    [['rewrite', '--fail', false], ['rtr', '--accent', false], ['rtr5', '--accent', true]].forEach(([k, c, light]) => {
+      const br = el('div', 'brow'), b = el('div', 'bar'), i = el('i'); i.style.width = (100 * s[k][1] / mx) + '%'; i.style.background = `var(${c})`; if (light) i.style.opacity = .45;
+      b.append(i); br.append(b, el('span', 'val', `${s[k][1].toFixed(1)} s · ${s[k][0].toFixed(1)}%`)); bars.append(br); });
+    r.append(bars); secs.append(r); });
+  const prop = $('#prop');
+  res.models.forEach(m => {
+    const p = m.prop, r = el('div', 'row'); r.append(el('span', 'name', m.short)); const bars = el('div', 'bars');
+    [[p.pEV, '--accent', 'edit right'], [p.pWV, '--fail', 'rewrite right']].forEach(([v, c, what]) => { const br = el('div', 'brow'), b = el('div', 'bar'), i = el('i'); i.style.width = (100 * v) + '%'; i.style.background = `var(${c})`; b.append(i); br.append(b, el('span', 'val', `${Math.round(100 * v)}% ${what}`)); bars.append(br); });
+    const gain = el('span', 'note', `P(V) = ${Math.round(100 * p.pV)}%, gain over one rewrite = ${(100 * p.pV * (p.pEV - p.pWV)).toFixed(1)} points`); gain.style.fontSize = '.78rem';
+    bars.append(gain); r.append(bars); prop.append(r); });
+}
+
+/* ---------------- copy BibTeX ---------------- */
+$('#copy').onclick = async () => {
+  const t = $('#bibtex').textContent;
+  try { await navigator.clipboard.writeText(t); $('#copy').textContent = 'Copied'; }
+  catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents($('#bibtex')); s.removeAllRanges(); s.addRange(r); $('#copy').textContent = 'Selected'; }
+  setTimeout(() => $('#copy').textContent = 'Copy', 1600);
+};
+
+Promise.all([fetch('data/demo.json').then(r => r.json()), fetch('data/results.json').then(r => r.json())])
+  .then(([demo, res]) => { initPlayer(demo); initResults(res); })
+  .catch(() => { $('#bugs').textContent = 'The demo data could not be loaded.'; });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => RES && drawChart());
+})();
+</script>
+</body>
+</html>

@@ -1,8 +1,9 @@
 # Remask to Repair (RtR)
 
 Official implementation of the paper **Remask to Repair: Efficient Test-Gated Edit-First Code Repair for Diffusion
-and Autoregressive Models** by Tal Oved and Lior Wolf (Tel Aviv University). Paper:
-[arXiv:2612.26721](https://arxiv.org/abs/2612.26721).
+and Autoregressive Models** by Tal Oved and Lior Wolf (Tel Aviv University).
+[Paper (arXiv:2612.26721)](https://arxiv.org/abs/2612.26721) · [Project page](https://taloved1.github.io/RtR/), with a replay
+of real repairs and interactive results.
 
 RtR repairs a failing function by editing its most suspicious lines first and rewriting the whole function only when
 no edit passes the visible tests. It works on top of any code model that can edit a span and rewrite a function:
